@@ -1,0 +1,46 @@
+import requests, time, os
+from bs4 import BeautifulSoup
+from twilio.rest import Client
+
+# Twilio credentials (from your Twilio dashboard)
+ACCOUNT_SID = os.getenv("TWILIO_SID")
+AUTH_TOKEN = os.getenv("TWILIO_AUTH")
+FROM_WHATSAPP = "whatsapp:+14155238886"  # Twilio sandbox number
+TO_WHATSAPP = "whatsapp:+1XXXXXXXXXX"   # your WhatsApp number
+
+client = Client(ACCOUNT_SID, AUTH_TOKEN)
+
+def send_whatsapp(message):
+    client.messages.create(from_=FROM_WHATSAPP, body=message, to=TO_WHATSAPP)
+
+def check_copart():
+    url = "https://www.copart.com/public/data/lotdetails/solr"  # Copart API endpoint (simplified)
+    params = {
+        "query": "toyota prius",
+        "filter": "year:[2010 TO 2015]",
+    }
+    # Copart has JSON APIs — this is a conceptual example
+    response = requests.get("https://www.copart.com/public/data/search/lot", params=params)
+    data = response.json()
+
+    found = []
+    for lot in data["data"]["results"]["content"]:
+        if lot.get("buyItNowPrice"):
+            found.append({
+                "year": lot["ln"],
+                "title": lot["ln"],
+                "price": lot["buyItNowPrice"],
+                "url": f"https://www.copart.com/lot/{lot['ln']}"
+            })
+
+    return found
+
+if __name__ == "__main__":
+    seen = set()
+    while True:
+        cars = check_copart()
+        for car in cars:
+            if car["url"] not in seen:
+                send_whatsapp(f"🚗 New Prius Found: {car['year']} - ${car['price']}\n{car['url']}")
+                seen.add(car["url"])
+        time.sleep(3600)  # check every hour
